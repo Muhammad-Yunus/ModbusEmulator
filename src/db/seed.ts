@@ -553,7 +553,7 @@ export function seedDatabaseIfEmpty() {
           manufacturer: 'Haiwell',
           description: 'Compact vertical Ethernet PLC with 8DI / 8DO relay outputs',
           orientation: 'vertical',
-          imageUrl: '/assets/aistudio/Gemini_Generated_Image_b1750e6b29beab93_9f8c3435.png',
+          imageUrl: '/assets/plc/haiwell-ac10-s0r.png',
           isActive: false,
         },
         {
@@ -563,7 +563,7 @@ export function seedDatabaseIfEmpty() {
           manufacturer: 'Mitsubishi Electric',
           description: 'MELSEC iQ-F horizontal PLC with 16DI / 16DO relay outputs',
           orientation: 'horizontal',
-          imageUrl: '/assets/aistudio/Gemini_Generated_Image_b1750e6b29beab93__1__260ffa09.png',
+          imageUrl: '/assets/plc/mitsubishi-fx5u-32mr.png',
           isActive: true,
         },
       ])

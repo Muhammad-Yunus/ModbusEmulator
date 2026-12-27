@@ -33,8 +33,7 @@ interface PlcStageProps {
   children?: React.ReactNode;
 }
 
-const ETHERNET_CABLE_URL =
-  '/assets/aistudio/Gemini_Generated_Image_75d9dda08f6e3c54_3a466cc9.png';
+const ETHERNET_CABLE_URL = '/assets/plc/rj45-ethernet-cable.png';
 
 const LAYOUT_STORAGE_KEY = 'modbus-emulator-layout-v3';
 const MIN_ZOOM = 0.5;

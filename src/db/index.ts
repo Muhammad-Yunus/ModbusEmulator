@@ -87,4 +87,16 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_logs_ts ON transaction_logs(timestamp DESC);
 `);
 
+// Migrate legacy /assets/aistudio/ image paths to tracked /assets/plc/ assets
+sqlite
+  .prepare(
+    `UPDATE plc_profiles SET image_url = ? WHERE id = 'haiwell-ac10-s0r' AND image_url LIKE '/assets/aistudio/%'`
+  )
+  .run('/assets/plc/haiwell-ac10-s0r.png');
+sqlite
+  .prepare(
+    `UPDATE plc_profiles SET image_url = ? WHERE id = 'mitsubishi-fx5u-32mr' AND image_url LIKE '/assets/aistudio/%'`
+  )
+  .run('/assets/plc/mitsubishi-fx5u-32mr.png');
+
 export const db = drizzle(sqlite, { schema });

@@ -70,8 +70,12 @@ Emulate **Mitsubishi FX5U-32MR/ES** and **Haiwell AC10-S0R** PLCs with a real No
 │   ├── register-inspector.png
 │   └── frame-log-terminal.png
 ├── public/
+│   ├── favicon.svg                # Neo-Brutalism smiley-gear app favicon
 │   └── assets/
-│       └── aistudio/              # Local hardware image assets (gitignored)
+│       └── plc/                   # Tracked PLC & RJ45 hardware visuals
+│           ├── haiwell-ac10-s0r.png
+│           ├── mitsubishi-fx5u-32mr.png
+│           └── rj45-ethernet-cable.png
 ├── server/
 │   ├── modbusServer.ts            # Native Node.js Modbus TCP (MBAP) server & probe
 │   └── simulator.ts               # Background register simulation engine
@@ -274,17 +278,15 @@ docker run -d \
 
 ---
 
-## Git Hygiene Note (`public/assets/aistudio/`)
+## Git Hygiene Note
 
-`public/assets/aistudio/` is already listed in `.gitignore`. If that folder was previously committed and pushed to your remote repository, remove it from Git tracking (without deleting your local files) with:
+Runtime PLC and Ethernet cable visuals are committed under `public/assets/plc/` so the app works immediately after cloning. Temporary upload staging under `public/assets/aistudio/` stays in `.gitignore`; if it was previously pushed to your remote, untrack it with:
 
 ```bash
 git rm -r --cached public/assets/aistudio
 git commit -m "chore: stop tracking public/assets/aistudio"
 git push
 ```
-
-> **Note:** Provide your own PLC unit images locally under `public/assets/aistudio/` when running locally, since those generated assets are intentionally excluded from version control.
 
 ---
 

@@ -7,7 +7,7 @@ import fs from 'fs';
 import { desc, eq, lt, sql } from 'drizzle-orm';
 import { WebSocket, WebSocketServer } from 'ws';
 import { db } from './src/db/index';
-import { plcProfiles, registers, serverConfigs, transactionLogs } from './src/db/schema';
+import { plcLayouts, plcProfiles, registers, serverConfigs, transactionLogs } from './src/db/schema';
 import { seedDatabaseIfEmpty } from './src/db/seed';
 import { ModbusTcpServer, sendModbusTcpProbe } from './server/modbusServer';
 import { RegisterSimulator } from './server/simulator';
@@ -15,14 +15,19 @@ import type {
   EmulatorSnapshot,
   ModbusRegisterType,
   NetworkInterfaceOption,
+  PlcBadgePos,
   PlcId,
+  PlcLayoutMap,
+  PlcLayoutState,
   PlcProfile,
+  PlcWireOverride,
   RegisterDataType,
   RegisterItem,
   RegisterPermission,
   ServerConfig,
   SimulationMode,
   TransactionLogItem,
+  WireMode,
   WsEvent,
 } from './shared/types';
 
@@ -87,8 +92,68 @@ function getServerConfig(): ServerConfig {
     unitId: row.unitId,
     activePlcId: row.activePlcId as PlcId,
     autoStart: Boolean(row.autoStart),
+    relaySoundEnabled: row.relaySoundEnabled !== undefined ? Boolean(row.relaySoundEnabled) : true,
     updatedAt: row.updatedAt,
   };
+}
+
+const VALID_WIRE_MODES = new Set<WireMode>(['vh', 'hv', 'z-h', 'z-v']);
+
+function sanitizeLayout(raw: unknown): PlcLayoutState {
+  const badges: Record<string, PlcBadgePos> = {};
+  const wires: Record<string, PlcWireOverride> = {};
+
+  if (raw && typeof raw === 'object') {
+    const obj = raw as { badges?: unknown; wires?: unknown };
+    if (obj.badges && typeof obj.badges === 'object') {
+      for (const [key, val] of Object.entries(obj.badges as Record<string, unknown>)) {
+        if (val && typeof val === 'object') {
+          const p = val as { x?: unknown; y?: unknown };
+          const x = Number(p.x);
+          const y = Number(p.y);
+          if (Number.isFinite(x) && Number.isFinite(y)) {
+            badges[key.slice(0, 24)] = {
+              x: Math.round(Math.max(-300, Math.min(400, x)) * 10) / 10,
+              y: Math.round(Math.max(-300, Math.min(400, y)) * 10) / 10,
+            };
+          }
+        }
+      }
+    }
+    if (obj.wires && typeof obj.wires === 'object') {
+      for (const [key, val] of Object.entries(obj.wires as Record<string, unknown>)) {
+        if (val && typeof val === 'object') {
+          const w = val as { mode?: unknown; midPct?: unknown };
+          if (typeof w.mode === 'string' && VALID_WIRE_MODES.has(w.mode as WireMode)) {
+            const entry: PlcWireOverride = { mode: w.mode as WireMode };
+            if (w.midPct !== undefined) {
+              const mid = Number(w.midPct);
+              if (Number.isFinite(mid)) {
+                entry.midPct = Math.round(Math.max(-300, Math.min(400, mid)) * 10) / 10;
+              }
+            }
+            wires[key.slice(0, 24)] = entry;
+          }
+        }
+      }
+    }
+  }
+
+  return { badges, wires };
+}
+
+function getAllLayouts(): PlcLayoutMap {
+  const rows = db.select().from(plcLayouts).all();
+  const map: PlcLayoutMap = {};
+  for (const row of rows) {
+    if (!VALID_PLC_IDS.has(row.plcId as PlcId)) continue;
+    try {
+      map[row.plcId as PlcId] = sanitizeLayout(JSON.parse(row.layoutJson));
+    } catch {
+      map[row.plcId as PlcId] = { badges: {}, wires: {} };
+    }
+  }
+  return map;
 }
 
 function getRegistersByPlc(plcId: PlcId): RegisterItem[] {
@@ -271,6 +336,7 @@ async function bootstrap() {
       profiles: getAllProfiles(),
       config,
       registers: getRegistersByPlc(config.activePlcId),
+      layouts: getAllLayouts(),
       status: modbusServer.getStatus(),
       logs: getRecentLogs(120),
       interfaces: getNetworkInterfaces(),
@@ -358,6 +424,58 @@ async function bootstrap() {
 
     broadcast({ type: 'config:updated', payload: updatedConfig });
     res.json({ config: updatedConfig, status });
+  });
+
+  app.put('/api/server/preferences', (req: Request, res: Response) => {
+    const relaySoundEnabled = Boolean(req.body?.relaySoundEnabled);
+    db.update(serverConfigs)
+      .set({ relaySoundEnabled, updatedAt: Date.now() })
+      .where(eq(serverConfigs.id, 1))
+      .run();
+
+    const updatedConfig = getServerConfig();
+    broadcast({ type: 'config:updated', payload: updatedConfig });
+    res.json({ config: updatedConfig });
+  });
+
+  app.get('/api/layouts', (_req: Request, res: Response) => {
+    res.json(getAllLayouts());
+  });
+
+  app.put('/api/layouts/:plcId', (req: Request, res: Response) => {
+    const plcId = req.params.plcId as PlcId;
+    if (!VALID_PLC_IDS.has(plcId)) {
+      res.status(400).json({ error: 'Invalid plcId.' });
+      return;
+    }
+
+    const layout = sanitizeLayout(req.body);
+    const layoutJson = JSON.stringify(layout);
+    const now = Date.now();
+
+    db.insert(plcLayouts)
+      .values({ plcId, layoutJson, updatedAt: now })
+      .onConflictDoUpdate({
+        target: plcLayouts.plcId,
+        set: { layoutJson, updatedAt: now },
+      })
+      .run();
+
+    broadcast({ type: 'layout:updated', payload: { plcId, layout } });
+    res.json({ plcId, layout });
+  });
+
+  app.delete('/api/layouts/:plcId', (req: Request, res: Response) => {
+    const plcId = req.params.plcId as PlcId;
+    if (!VALID_PLC_IDS.has(plcId)) {
+      res.status(400).json({ error: 'Invalid plcId.' });
+      return;
+    }
+
+    db.delete(plcLayouts).where(eq(plcLayouts.plcId, plcId)).run();
+    const layout: PlcLayoutState = { badges: {}, wires: {} };
+    broadcast({ type: 'layout:updated', payload: { plcId, layout } });
+    res.json({ plcId, layout });
   });
 
   app.post('/api/server/start', async (_req: Request, res: Response) => {

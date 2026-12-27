@@ -30,8 +30,28 @@ export interface ServerConfig {
   unitId: number;
   activePlcId: PlcId;
   autoStart: boolean;
+  relaySoundEnabled: boolean;
   updatedAt: number;
 }
+
+export interface PlcBadgePos {
+  x: number;
+  y: number;
+}
+
+export type WireMode = 'vh' | 'hv' | 'z-h' | 'z-v';
+
+export interface PlcWireOverride {
+  mode: WireMode;
+  midPct?: number;
+}
+
+export interface PlcLayoutState {
+  badges: Record<string, PlcBadgePos>;
+  wires: Record<string, PlcWireOverride>;
+}
+
+export type PlcLayoutMap = Partial<Record<PlcId, PlcLayoutState>>;
 
 export interface RegisterItem {
   id: number;
@@ -109,6 +129,7 @@ export interface EmulatorSnapshot {
   profiles: PlcProfile[];
   config: ServerConfig;
   registers: RegisterItem[];
+  layouts: PlcLayoutMap;
   status: ModbusServerStatus;
   logs: TransactionLogItem[];
   interfaces: NetworkInterfaceOption[];
@@ -123,5 +144,6 @@ export type WsEvent =
   | { type: 'register:deleted'; payload: { id: number; plcId: PlcId } }
   | { type: 'plc:switched'; payload: { config: ServerConfig; profiles: PlcProfile[]; registers: RegisterItem[] } }
   | { type: 'config:updated'; payload: ServerConfig }
+  | { type: 'layout:updated'; payload: { plcId: PlcId; layout: PlcLayoutState } }
   | { type: 'log:added'; payload: TransactionLogItem }
   | { type: 'logs:cleared' };

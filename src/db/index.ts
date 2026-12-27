@@ -37,6 +37,13 @@ sqlite.exec(`
     unit_id INTEGER NOT NULL DEFAULT 1,
     active_plc_id TEXT NOT NULL REFERENCES plc_profiles(id),
     auto_start INTEGER NOT NULL DEFAULT 1,
+    relay_sound_enabled INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS plc_layouts (
+    plc_id TEXT PRIMARY KEY REFERENCES plc_profiles(id) ON DELETE CASCADE,
+    layout_json TEXT NOT NULL DEFAULT '{"badges":{},"wires":{}}',
     updated_at INTEGER NOT NULL
   );
 
@@ -117,5 +124,13 @@ sqlite.exec(`
     AND pinned = 1
     AND callout = 0;
 `);
+
+// Migrate existing SQLite DBs to include relay_sound_enabled column in server_configs
+const serverConfigCols = sqlite
+  .prepare(`PRAGMA table_info(server_configs)`)
+  .all() as Array<{ name: string }>;
+if (!serverConfigCols.some((c) => c.name === 'relay_sound_enabled')) {
+  sqlite.exec(`ALTER TABLE server_configs ADD COLUMN relay_sound_enabled INTEGER NOT NULL DEFAULT 1;`);
+}
 
 export const db = drizzle(sqlite, { schema });

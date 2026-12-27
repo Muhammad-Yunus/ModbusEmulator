@@ -4,6 +4,8 @@ import type {
   ModbusServerStatus,
   NetworkInterfaceOption,
   PlcId,
+  PlcLayoutMap,
+  PlcLayoutState,
   PlcProfile,
   RegisterItem,
   ServerConfig,
@@ -17,6 +19,7 @@ export interface ModbusEmulatorState {
   profiles: PlcProfile[];
   config: ServerConfig | null;
   registers: RegisterItem[];
+  layouts: PlcLayoutMap;
   status: ModbusServerStatus | null;
   logs: TransactionLogItem[];
   interfaces: NetworkInterfaceOption[];
@@ -28,6 +31,9 @@ export interface ModbusEmulatorState {
   startServer: () => Promise<void>;
   stopServer: () => Promise<void>;
   saveConfig: (cfg: { bindIp: string; port: number; unitId: number }) => Promise<boolean>;
+  saveRelaySound: (enabled: boolean) => Promise<void>;
+  saveLayout: (plcId: PlcId, layout: PlcLayoutState) => Promise<void>;
+  resetLayout: (plcId: PlcId) => Promise<void>;
   toggleRegister: (id: number) => Promise<void>;
   updateRegister: (id: number, patch: Partial<RegisterItem>) => Promise<boolean>;
   createRegister: (payload: Omit<RegisterItem, 'id' | 'updatedAt'>) => Promise<boolean>;
@@ -46,6 +52,7 @@ export function useModbusSocket(): ModbusEmulatorState {
   const [profiles, setProfiles] = useState<PlcProfile[]>([]);
   const [config, setConfig] = useState<ServerConfig | null>(null);
   const [registers, setRegisters] = useState<RegisterItem[]>([]);
+  const [layouts, setLayouts] = useState<PlcLayoutMap>({});
   const [status, setStatus] = useState<ModbusServerStatus | null>(null);
   const [logs, setLogs] = useState<TransactionLogItem[]>([]);
   const [interfaces, setInterfaces] = useState<NetworkInterfaceOption[]>([]);
@@ -59,6 +66,7 @@ export function useModbusSocket(): ModbusEmulatorState {
     setProfiles(snap.profiles);
     setConfig(snap.config);
     setRegisters(snap.registers);
+    setLayouts(snap.layouts ?? {});
     setStatus(snap.status);
     setLogs(snap.logs);
     setInterfaces(snap.interfaces);
@@ -119,6 +127,12 @@ export function useModbusSocket(): ModbusEmulatorState {
               break;
             case 'config:updated':
               setConfig(msg.payload);
+              break;
+            case 'layout:updated':
+              setLayouts((prev) => ({
+                ...prev,
+                [msg.payload.plcId]: msg.payload.layout,
+              }));
               break;
             case 'plc:switched':
               setConfig(msg.payload.config);
@@ -326,12 +340,48 @@ export function useModbusSocket(): ModbusEmulatorState {
     []
   );
 
+  const saveRelaySound = useCallback(async (enabled: boolean) => {
+    setConfig((prev) => (prev ? { ...prev, relaySoundEnabled: enabled } : prev));
+    const res = await fetch('/api/server/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ relaySoundEnabled: enabled }),
+    });
+    if (!res.ok) {
+      await refreshState();
+      setLastError('Failed to save sound preference.');
+    }
+  }, [refreshState]);
+
+  const saveLayout = useCallback(async (plcId: PlcId, layout: PlcLayoutState) => {
+    setLayouts((prev) => ({ ...prev, [plcId]: layout }));
+    const res = await fetch(`/api/layouts/${plcId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(layout),
+    });
+    if (!res.ok) {
+      setLastError('Failed to save canvas layout to database.');
+    }
+  }, []);
+
+  const resetLayout = useCallback(async (plcId: PlcId) => {
+    const empty: PlcLayoutState = { badges: {}, wires: {} };
+    setLayouts((prev) => ({ ...prev, [plcId]: empty }));
+    const res = await fetch(`/api/layouts/${plcId}`, { method: 'DELETE' });
+    if (!res.ok) {
+      await refreshState();
+      setLastError('Failed to reset canvas layout.');
+    }
+  }, [refreshState]);
+
   return {
     connected,
     loading,
     profiles,
     config,
     registers,
+    layouts,
     status,
     logs,
     interfaces,
@@ -343,6 +393,9 @@ export function useModbusSocket(): ModbusEmulatorState {
     startServer,
     stopServer,
     saveConfig,
+    saveRelaySound,
+    saveLayout,
+    resetLayout,
     toggleRegister,
     updateRegister,
     createRegister,

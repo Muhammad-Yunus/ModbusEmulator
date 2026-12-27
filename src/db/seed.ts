@@ -580,6 +580,7 @@ export function seedDatabaseIfEmpty() {
         unitId: 1,
         activePlcId: 'mitsubishi-fx5u-32mr',
         autoStart: true,
+        relaySoundEnabled: true,
         updatedAt: now,
       })
       .run();

@@ -13,10 +13,14 @@ import {
 } from 'lucide-react';
 import type {
   ModbusServerStatus,
+  PlcBadgePos,
   PlcId,
+  PlcLayoutState,
   PlcProfile,
+  PlcWireOverride,
   RegisterItem,
   ServerConfig,
+  WireMode,
 } from '../../shared/types';
 import { getDisplayHost } from '../utils/format';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -25,10 +29,13 @@ interface PlcStageProps {
   profile: PlcProfile | undefined;
   config: ServerConfig | null;
   registers: RegisterItem[];
+  layout: PlcLayoutState | undefined;
   status: ModbusServerStatus | null;
   activeClientFlash: number;
   onToggleRegister: (id: number) => void;
   onUpdateRegister: (id: number, patch: Partial<RegisterItem>) => Promise<boolean>;
+  onSaveLayout: (plcId: PlcId, layout: PlcLayoutState) => void;
+  onResetLayout: (plcId: PlcId) => void;
   onInspectRegister: (reg: RegisterItem) => void;
   onOpenNetwork: () => void;
   children?: React.ReactNode;
@@ -36,48 +43,14 @@ interface PlcStageProps {
 
 const ETHERNET_CABLE_URL = '/assets/plc/rj45-ethernet-cable.png';
 
-const LAYOUT_STORAGE_KEY = 'modbus-emulator-layout-v3';
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.15;
 
-interface BadgePos {
-  x: number; // center X as % of plcBodyRef width
-  y: number; // center Y as % of plcBodyRef height
-}
+type BadgePos = PlcBadgePos;
+type WireOverride = PlcWireOverride;
 
-type WireMode = 'vh' | 'hv' | 'z-h' | 'z-v';
-
-interface WireOverride {
-  mode: WireMode;
-  midPct?: number; // X% for z-h, Y% for z-v (in plcBodyRef coordinate space)
-}
-
-interface PlcLayoutState {
-  badges: Record<string, BadgePos>;
-  wires: Record<string, WireOverride>;
-}
-
-type LayoutMap = Partial<Record<PlcId, PlcLayoutState>>;
-
-function loadLayoutMap(): LayoutMap {
-  try {
-    const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as LayoutMap;
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveLayoutMap(map: LayoutMap): void {
-  try {
-    window.localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage quota errors
-  }
-}
+const EMPTY_LAYOUT: PlcLayoutState = { badges: {}, wires: {} };
 
 function round1(v: number): number {
   return Math.round(v * 10) / 10;
@@ -555,10 +528,13 @@ export function PlcStage({
   profile,
   config,
   registers,
+  layout,
   status,
   activeClientFlash,
   onToggleRegister,
   onUpdateRegister,
+  onSaveLayout,
+  onResetLayout,
   onInspectRegister,
   onOpenNetwork,
   children,
@@ -593,14 +569,25 @@ export function PlcStage({
     [calloutRegisters]
   );
 
-  // ── Persisted Custom Badge & Wire Layout ───────────────────────────────────
-  const [layoutMap, setLayoutMap] = useState<LayoutMap>(() =>
-    typeof window !== 'undefined' ? loadLayoutMap() : {}
-  );
-  const currentLayout = useMemo<PlcLayoutState>(
-    () => layoutMap[plcId] ?? { badges: {}, wires: {} },
-    [layoutMap, plcId]
-  );
+  // ── Backend-Persisted Custom Badge & Wire Layout (SQLite via Drizzle ORM) ──
+  const [localLayout, setLocalLayout] = useState<PlcLayoutState>(layout ?? EMPTY_LAYOUT);
+  const saveTimerRef = useRef<number | null>(null);
+
+  // Sync from backend snapshot / WebSocket updates only when no local edit is pending
+  useEffect(() => {
+    if (saveTimerRef.current !== null) return;
+    setLocalLayout(layout ?? EMPTY_LAYOUT);
+  }, [layout, plcId]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const currentLayout = localLayout;
   const hasCustomLayout =
     Object.keys(currentLayout.badges).length > 0 ||
     Object.keys(currentLayout.wires).length > 0;
@@ -622,27 +609,29 @@ export function PlcStage({
 
   const updateLayout = useCallback(
     (updater: (prev: PlcLayoutState) => PlcLayoutState) => {
-      setLayoutMap((prev) => {
-        const cur = prev[plcId] ?? { badges: {}, wires: {} };
-        const next: LayoutMap = {
-          ...prev,
-          [plcId]: updater(cur),
-        };
-        saveLayoutMap(next);
+      setLocalLayout((prev) => {
+        const next = updater(prev);
+        if (saveTimerRef.current !== null) {
+          window.clearTimeout(saveTimerRef.current);
+        }
+        saveTimerRef.current = window.setTimeout(() => {
+          saveTimerRef.current = null;
+          onSaveLayout(plcId, next);
+        }, 180);
         return next;
       });
     },
-    [plcId]
+    [plcId, onSaveLayout]
   );
 
   const resetCustomLayout = useCallback(() => {
-    setLayoutMap((prev) => {
-      const next = { ...prev };
-      delete next[plcId];
-      saveLayoutMap(next);
-      return next;
-    });
-  }, [plcId]);
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    setLocalLayout(EMPTY_LAYOUT);
+    onResetLayout(plcId);
+  }, [plcId, onResetLayout]);
 
   // ── Pan & Zoom Canvas State ────────────────────────────────────────────────
   const [zoom, setZoom] = useState(1);

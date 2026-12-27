@@ -14,8 +14,6 @@ import { InspectorPopover } from './components/InspectorPopover';
 import { playRelayClick, unlockRelayAudio } from './utils/relaySound';
 import type { RegisterItem } from '../shared/types';
 
-const RELAY_SOUND_KEY = 'modbus-emulator-relay-sound';
-
 function isOutputRelay(reg: RegisterItem): boolean {
   return reg.modbusType === 'COIL' && /^Y\d+$/i.test(reg.tag);
 }
@@ -27,14 +25,7 @@ export default function App() {
   const [logOpen, setLogOpen] = useState(false);
   const [inspectedRegister, setInspectedRegister] = useState<RegisterItem | null>(null);
   const [serverBusy, setServerBusy] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-    try {
-      const saved = window.localStorage.getItem(RELAY_SOUND_KEY);
-      return saved === null ? true : saved === '1';
-    } catch {
-      return true;
-    }
-  });
+  const soundEnabled = emulator.config?.relaySoundEnabled ?? true;
 
   const activePlcId = emulator.config?.activePlcId ?? 'mitsubishi-fx5u-32mr';
   const activeProfile =
@@ -90,19 +81,12 @@ export default function App() {
 
   const handleToggleSound = () => {
     unlockRelayAudio();
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(RELAY_SOUND_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore storage errors
-      }
-      if (next) {
-        // Tactile confirmation click when unmuting
-        playRelayClick(true);
-      }
-      return next;
-    });
+    const next = !soundEnabled;
+    if (next) {
+      // Tactile confirmation click when unmuting
+      playRelayClick(true);
+    }
+    void emulator.saveRelaySound(next);
   };
 
   const handleToggleServer = async () => {
@@ -180,10 +164,13 @@ export default function App() {
                 profile={activeProfile}
                 config={emulator.config}
                 registers={emulator.registers}
+                layout={emulator.layouts[activePlcId]}
                 status={emulator.status}
                 activeClientFlash={emulator.activeClientFlash}
                 onToggleRegister={(id) => void emulator.toggleRegister(id)}
                 onUpdateRegister={emulator.updateRegister}
+                onSaveLayout={(plcId, layout) => void emulator.saveLayout(plcId, layout)}
+                onResetLayout={(plcId) => void emulator.resetLayout(plcId)}
                 onInspectRegister={(reg) => setInspectedRegister(reg)}
                 onOpenNetwork={() => setNetworkOpen(true)}
               >

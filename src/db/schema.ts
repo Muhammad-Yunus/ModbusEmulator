@@ -20,6 +20,15 @@ export const serverConfigs = sqliteTable('server_configs', {
     .notNull()
     .references(() => plcProfiles.id),
   autoStart: integer('auto_start', { mode: 'boolean' }).notNull().default(true),
+  relaySoundEnabled: integer('relay_sound_enabled', { mode: 'boolean' }).notNull().default(true),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const plcLayouts = sqliteTable('plc_layouts', {
+  plcId: text('plc_id')
+    .primaryKey()
+    .references(() => plcProfiles.id, { onDelete: 'cascade' }),
+  layoutJson: text('layout_json').notNull().default('{"badges":{},"wires":{}}'),
   updatedAt: integer('updated_at').notNull(),
 });
 

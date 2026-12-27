@@ -1571,6 +1571,19 @@ export function PlcStage({
                   ref={plcBodyRef}
                   className="relative h-full max-h-[385px] aspect-square shrink-0 select-none mb-7"
                 >
+                  {/* Matching DIN Rail behind Haiwell AC10-S0R unit */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-[2%] right-[2%] top-1/2 flex h-[62px] -translate-y-1/2 flex-col justify-between rounded-[2px] border-[3px] border-black bg-[#b9c4cd]"
+                  >
+                    <div className="h-2.5 w-full border-b-2 border-black bg-[#d8e0e6]" />
+                    <div className="flex items-center justify-between px-4">
+                      <div className="h-4 w-9 rounded-full border-2 border-black bg-[#8e9aa3]" />
+                      <div className="h-4 w-9 rounded-full border-2 border-black bg-[#8e9aa3]" />
+                    </div>
+                    <div className="h-2.5 w-full border-t-2 border-black bg-[#939fa9]" />
+                  </div>
+
                   {profile?.imageUrl && (
                     <img
                       src={profile.imageUrl}
@@ -1578,7 +1591,7 @@ export function PlcStage({
                       referrerPolicy="no-referrer"
                       onLoad={recomputeLines}
                       draggable={false}
-                      className="h-full w-full object-contain"
+                      className="relative h-full w-full object-contain"
                     />
                   )}
 

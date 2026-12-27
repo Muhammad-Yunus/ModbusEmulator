@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+:root {
+  --nb-bg: #c0f7fe;
+  --nb-dot: #7fd4e2;
+  --nb-canvas: #e9fcff;
+  --nb-white: #ffffff;
+  --nb-black: #000000;
+  --nb-yellow: #f7cb46;
+  --nb-pink: #fe90e8;
+  --nb-lime: #99e885;
+  --nb-peach: #ffdc8b;
+  --nb-red: #ff8e8e;
+  --nb-shadow-sm: 2px 2px 0 #000000;
+  --nb-shadow-md: 4px 4px 0 #000000;
+  --nb-shadow-lg: 6px 6px 0 #000000;
+  --nb-border: 3px solid #000000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background-color: var(--nb-bg);
+  background-image: radial-gradient(var(--nb-dot) 1.5px, transparent 1.5px);
+  background-size: 16px 16px;
+  color: #000000;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Archivo Black', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.font-mono-tabular {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.nb-dot-stage {
+  background-color: #dcfaff;
+  background-image: radial-gradient(#9fd9e4 1.15px, transparent 1.15px);
+  background-size: 12px 12px;
+}
+
+.nb-panel {
+  background: var(--nb-white);
+  border: var(--nb-border);
+  box-shadow: var(--nb-shadow-lg);
+}
+
+.nb-card {
+  background: var(--nb-white);
+  border: var(--nb-border);
+  box-shadow: var(--nb-shadow-md);
+}
+
+.nb-pill {
+  border: 2.5px solid #000000;
+  box-shadow: 2.5px 2.5px 0 #000000;
+  border-radius: 9999px;
+}
+
+.nb-pill-rect {
+  border: 2.5px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+  border-radius: 10px;
+}
+
+.nb-btn {
+  border: 2.5px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+  border-radius: 10px;
+  font-weight: 800;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease;
+  cursor: pointer;
+}
+
+.nb-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #000000;
+}
+
+.nb-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000000;
+}
+
+.nb-btn:focus-visible {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+}
+
+.nb-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nb-callout {
+  border: 2.5px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+  border-radius: 10px;
+  font-weight: 800;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 110ms cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.nb-callout:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #000000;
+}
+
+.nb-callout:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000000;
+}
+
+.nb-logo-stroke {
+  -webkit-text-stroke: 1.5px #000000;
+  paint-order: stroke fill;
+  text-shadow: 2px 2px 0 #000000;
+}
+
+.nb-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #000000 0px,
+    #000000 2px,
+    transparent 2px,
+    transparent 7px
+  );
+}
+
+/* Sharp solid LED indicators (no soft neon blur) */
+.nb-led-on {
+  background-color: #46ec3f;
+  border: 1.5px solid #000000;
+}
+
+.nb-led-off {
+  background-color: #363d36;
+  border: 1px solid #000000;
+}
+
+.nb-led-err {
+  background-color: #ff4d4d;
+  border: 1.5px solid #000000;
+}
+
+@keyframes nb-led-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.nb-led-blink {
+  animation: nb-led-blink 0.8s steps(2, start) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-led-blink {
+    animation: none;
+  }
+  .nb-btn,
+  .nb-callout {
+    transition: none;
+  }
+}
+
+/* Fluent UI overrides inside Neo-Brutalist shell */
+.fui-FluentProvider {
+  background: transparent !important;
+  color: #000000 !important;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif !important;
+  height: 100%;
+}
+
+.nb-input {
+  border: 2.5px solid #000000 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+
+.nb-input:focus-within {
+  outline: 2px solid #000000 !important;
+  outline-offset: 1px !important;
+}
+
+/* Custom thin neo scrollbar (used inside slide-over drawers only) */
+.nb-scroll::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.nb-scroll::-webkit-scrollbar-track {
+  background: #e9fcff;
+  border-left: 2px solid #000000;
+}
+
+.nb-scroll::-webkit-scrollbar-thumb {
+  background: #f7cb46;
+  border: 2px solid #000000;
+}

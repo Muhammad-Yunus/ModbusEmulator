@@ -19,6 +19,7 @@ import type {
   ServerConfig,
 } from '../../shared/types';
 import { getDisplayHost } from '../utils/format';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface PlcStageProps {
   profile: PlcProfile | undefined;
@@ -580,10 +581,10 @@ export function PlcStage({
 
   const validTerminalTags = isHaiwell ? HAIWELL_TERMINAL_TAG_SET : FX5U_TERMINAL_TAG_SET;
 
-  // Dynamic callouts: every physical I/O register whose `callout === true`
+  // Dynamic callouts: every enabled physical I/O register pinned/mapped to 2D PLC
   const calloutRegisters = useMemo(() => {
     return registers.filter(
-      (r) => r.callout && validTerminalTags.has(r.tag.toUpperCase())
+      (r) => r.enabled && (r.callout || r.pinned) && validTerminalTags.has(r.tag.toUpperCase())
     );
   }, [registers, validTerminalTags]);
 
@@ -1100,12 +1101,12 @@ export function PlcStage({
   }, [recomputeLines, plcId, displayIp, displayPort, zoom, currentLayout, calloutTagList.length]);
 
   // ── Pin & Badge Click Actions ──────────────────────────────────────────────
-  // Clicking a pin WITHOUT a label overlay immediately adds its overlay (callout: true)
-  // so it shows up visually right away! Clicking a pin WITH an overlay toggles ON/OFF.
+  // Clicking a pin WITHOUT a label overlay immediately adds its overlay & pins it
+  // so 2D canvas, Active Registers drawer, and bottom strip stay in sync.
   const handleTerminalClick = (reg: RegisterItem | undefined) => {
     if (!reg) return;
-    if (!reg.callout) {
-      void onUpdateRegister(reg.id, { callout: true });
+    if (!reg.enabled || !(reg.callout || reg.pinned)) {
+      void onUpdateRegister(reg.id, { callout: true, pinned: true, enabled: true });
       return;
     }
     if (reg.dataType === 'BOOL') {
@@ -1124,10 +1125,19 @@ export function PlcStage({
     }
   };
 
+  const [pendingRemoveCallout, setPendingRemoveCallout] = useState<RegisterItem | null>(null);
+
   const handleRemoveCallout = (e: React.MouseEvent, reg: RegisterItem) => {
     e.stopPropagation();
+    setPendingRemoveCallout(reg);
+  };
+
+  const confirmRemoveCallout = () => {
+    const reg = pendingRemoveCallout;
+    if (!reg) return;
+    setPendingRemoveCallout(null);
     const tag = reg.tag.toUpperCase();
-    void onUpdateRegister(reg.id, { callout: false });
+    void onUpdateRegister(reg.id, { callout: false, pinned: false });
     updateLayout((prev) => {
       const badges = { ...prev.badges };
       const wires = { ...prev.wires };
@@ -1925,6 +1935,21 @@ export function PlcStage({
         {/* Docked Telemetry Strip */}
         {children}
       </div>
+
+      <ConfirmDialog
+        open={pendingRemoveCallout !== null}
+        title="Remove Label Overlay?"
+        message={
+          pendingRemoveCallout
+            ? `Are you sure you want to remove the ${pendingRemoveCallout.tag} (${pendingRemoveCallout.name}) label overlay from the 2D PLC? It will also be unpinned from the bottom telemetry strip.`
+            : ''
+        }
+        confirmLabel="Yes, Remove"
+        cancelLabel="Cancel"
+        tone="warning"
+        onCancel={() => setPendingRemoveCallout(null)}
+        onConfirm={confirmRemoveCallout}
+      />
     </section>
   );
 }

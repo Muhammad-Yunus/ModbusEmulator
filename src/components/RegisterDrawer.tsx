@@ -21,6 +21,7 @@ import type {
   SimulationMode,
 } from '../../shared/types';
 import { formatModiconAddress, formatRegisterValue } from '../utils/format';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface RegisterDrawerProps {
   open: boolean;
@@ -61,6 +62,7 @@ export function RegisterDrawer({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Partial<RegisterItem>>({});
   const [showAdd, setShowAdd] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<RegisterItem | null>(null);
   const [newReg, setNewReg] = useState<{
     tag: string;
     modbusType: ModbusRegisterType;
@@ -397,15 +399,39 @@ export function RegisterDrawer({
 
                     {/* Quick Flags */}
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onUpdateRegister(reg.id, { pinned: !reg.pinned })}
-                        title={reg.pinned ? 'Unpin from telemetry strip' : 'Pin to telemetry strip'}
-                        className="nb-btn flex h-8 w-8 items-center justify-center"
-                        style={{ backgroundColor: reg.pinned ? '#F7CB46' : '#FFFFFF' }}
-                      >
-                        <Pin className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
+                      {(() => {
+                        const isGpio = /^(X|Y)\d+$/i.test(reg.tag);
+                        const isPinned = isGpio
+                          ? Boolean(reg.pinned || reg.callout)
+                          : Boolean(reg.pinned);
+                        const nextPinned = !isPinned;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateRegister(
+                                reg.id,
+                                isGpio
+                                  ? { pinned: nextPinned, callout: nextPinned }
+                                  : { pinned: nextPinned }
+                              )
+                            }
+                            title={
+                              isGpio
+                                ? isPinned
+                                  ? 'Unpin from 2D PLC overlay & telemetry strip'
+                                  : 'Pin to 2D PLC overlay & telemetry strip'
+                                : isPinned
+                                ? 'Unpin from MEM telemetry strip'
+                                : 'Pin to MEM telemetry strip'
+                            }
+                            className="nb-btn flex h-8 w-8 items-center justify-center"
+                            style={{ backgroundColor: isPinned ? '#F7CB46' : '#FFFFFF' }}
+                          >
+                            <Pin className="h-3.5 w-3.5 stroke-[2.5]" />
+                          </button>
+                        );
+                      })()}
 
                       <button
                         type="button"
@@ -433,7 +459,7 @@ export function RegisterDrawer({
 
                       <button
                         type="button"
-                        onClick={() => onDeleteRegister(reg.id)}
+                        onClick={() => setPendingDelete(reg)}
                         className="nb-btn flex h-8 w-8 items-center justify-center bg-white hover:bg-[#FF8E8E]"
                         title={`Delete ${reg.tag}`}
                         aria-label={`Delete ${reg.tag}`}
@@ -626,6 +652,26 @@ export function RegisterDrawer({
           </div>
         </div>
       </aside>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete Register?"
+        message={
+          pendingDelete
+            ? `Are you sure you want to delete register ${pendingDelete.tag} (${pendingDelete.name})? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Yes, Delete"
+        cancelLabel="Cancel"
+        tone="danger"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) {
+            void onDeleteRegister(pendingDelete.id);
+          }
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

@@ -491,6 +491,21 @@ async function bootstrap() {
         : nextValueRaw
       : existing.value;
 
+    const isPhysicalGpio = /^(X|Y)\d+$/i.test(existing.tag);
+    let nextPinned = body.pinned !== undefined ? Boolean(body.pinned) : existing.pinned;
+    let nextCallout = body.callout !== undefined ? Boolean(body.callout) : existing.callout;
+    if (isPhysicalGpio) {
+      if (body.pinned !== undefined && body.callout === undefined) {
+        nextCallout = Boolean(body.pinned);
+      } else if (body.callout !== undefined && body.pinned === undefined) {
+        nextPinned = Boolean(body.callout);
+      } else if (body.pinned !== undefined && body.callout !== undefined) {
+        const synced = Boolean(body.callout);
+        nextPinned = synced;
+        nextCallout = synced;
+      }
+    }
+
     const updated = db
       .update(registers)
       .set({
@@ -503,8 +518,8 @@ async function bootstrap() {
         dataType,
         permission,
         enabled: body.enabled !== undefined ? Boolean(body.enabled) : existing.enabled,
-        pinned: body.pinned !== undefined ? Boolean(body.pinned) : existing.pinned,
-        callout: body.callout !== undefined ? Boolean(body.callout) : existing.callout,
+        pinned: nextPinned,
+        callout: nextCallout,
         value: nextValue,
         simMode,
         simMin: body.simMin !== undefined && Number.isFinite(Number(body.simMin)) ? Number(body.simMin) : existing.simMin,

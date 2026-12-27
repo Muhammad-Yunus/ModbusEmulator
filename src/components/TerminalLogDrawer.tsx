@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Trash2, X, Zap } from 'lucide-react';
 import type { ModbusServerStatus, TransactionLogItem } from '../../shared/types';
 import { formatTimestamp } from '../utils/format';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface TerminalLogDrawerProps {
   open: boolean;
@@ -21,6 +22,7 @@ export function TerminalLogDrawer({
   onQuickProbe,
 }: TerminalLogDrawerProps) {
   const [dirFilter, setDirFilter] = useState<'ALL' | 'R' | 'W' | 'ERR'>('ALL');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const filtered = useMemo(() => {
     if (dirFilter === 'ALL') return logs;
@@ -74,8 +76,9 @@ export function TerminalLogDrawer({
 
             <button
               type="button"
-              onClick={onClearLogs}
-              className="flex items-center gap-1 rounded border-2 border-white bg-[#FFDC8B] px-2.5 py-0.5 text-[11px] font-extrabold text-black cursor-pointer"
+              onClick={() => setConfirmClearOpen(true)}
+              disabled={logs.length === 0}
+              className="flex items-center gap-1 rounded border-2 border-white bg-[#FFDC8B] px-2.5 py-0.5 text-[11px] font-extrabold text-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               title="Clear log history"
             >
               <Trash2 className="h-3 w-3 stroke-[2.5]" />
@@ -167,6 +170,20 @@ export function TerminalLogDrawer({
         </div>
       </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="Clear Frame Logs?"
+        message={`Are you sure you want to clear all ${logs.length} recorded Modbus TCP frame log entries? This action cannot be undone.`}
+        confirmLabel="Yes, Clear All"
+        cancelLabel="Cancel"
+        tone="warning"
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          onClearLogs();
+          setConfirmClearOpen(false);
+        }}
+      />
     </div>
   );
 }

@@ -40,6 +40,8 @@ interface FlatRegisterExportItem {
   address: number;
   modbusAddress: number;
   dataType: string;
+  wordCount: number;
+  byteOrder: string;
   unit: string;
   permission: string;
   enabled: boolean;
@@ -107,9 +109,9 @@ export function TelemetryStrip({
   const enabledCount = registers.filter((r) => r.enabled).length;
   const masterCount = status?.clients.length ?? 0;
 
-  // 1) Physical GPIO pills strictly synced with the 2D PLC canvas callout overlays!
+  // 1) Physical GPIO pills strictly synced with the 2D PLC canvas overlays & drawer pin!
   const gpioOverlayRegs = registers
-    .filter((r) => r.enabled && r.callout && isPhysicalGpioTag(r.tag))
+    .filter((r) => r.enabled && (r.callout || r.pinned) && isPhysicalGpioTag(r.tag))
     .sort((a, b) => {
       // Inputs (X) first or outputs (Y) first? Keep Y before X or natural type order matching PLC
       if (a.modbusType !== b.modbusType) {
@@ -161,11 +163,13 @@ export function TelemetryStrip({
         address: reg.address,
         modbusAddress: Number(formatModiconAddress(reg.modbusType, reg.address)),
         dataType: reg.dataType,
+        wordCount: reg.dataType === 'FLOAT32' ? 2 : 1,
+        byteOrder: reg.dataType === 'FLOAT32' ? 'BIG_ENDIAN' : '',
         unit: reg.unit,
         permission: reg.permission,
         enabled: reg.enabled,
-        mappedOn2D: Boolean(reg.callout && isPhysicalGpioTag(reg.tag)),
-        pinned: reg.pinned,
+        mappedOn2D: Boolean((reg.callout || reg.pinned) && isPhysicalGpioTag(reg.tag)),
+        pinned: isPhysicalGpioTag(reg.tag) ? Boolean(reg.callout || reg.pinned) : reg.pinned,
         value: reg.value,
       }));
 

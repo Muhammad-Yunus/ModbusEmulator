@@ -99,4 +99,23 @@ sqlite
   )
   .run('/assets/plc/mitsubishi-fx5u-32mr.png');
 
+// Align pinned and callout flags as a single source of truth for physical X/Y GPIO registers
+sqlite.exec(`
+  UPDATE registers
+  SET pinned = 1
+  WHERE upper(substr(tag, 1, 1)) IN ('X', 'Y')
+    AND length(tag) > 1
+    AND substr(tag, 2) NOT GLOB '*[^0-9]*'
+    AND callout = 1
+    AND pinned = 0;
+
+  UPDATE registers
+  SET callout = 1
+  WHERE upper(substr(tag, 1, 1)) IN ('X', 'Y')
+    AND length(tag) > 1
+    AND substr(tag, 2) NOT GLOB '*[^0-9]*'
+    AND pinned = 1
+    AND callout = 0;
+`);
+
 export const db = drizzle(sqlite, { schema });

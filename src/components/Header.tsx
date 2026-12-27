@@ -1,4 +1,4 @@
-import { Check, Power, Terminal } from 'lucide-react';
+import { Check, Power, Terminal, Volume2, VolumeX } from 'lucide-react';
 import type { ModbusServerStatus, PlcId, PlcProfile } from '../../shared/types';
 
 interface HeaderProps {
@@ -6,10 +6,12 @@ interface HeaderProps {
   activePlcId: PlcId;
   status: ModbusServerStatus | null;
   logOpen: boolean;
+  soundEnabled: boolean;
   busy: boolean;
   onSwitchPlc: (plcId: PlcId) => void;
   onToggleServer: () => void;
   onToggleLog: () => void;
+  onToggleSound: () => void;
   onOpenNetwork: () => void;
 }
 
@@ -48,10 +50,12 @@ export function Header({
   activePlcId,
   status,
   logOpen,
+  soundEnabled,
   busy,
   onSwitchPlc,
   onToggleServer,
   onToggleLog,
+  onToggleSound,
   onOpenNetwork,
 }: HeaderProps) {
   const isRunning = Boolean(status?.running);
@@ -138,6 +142,25 @@ export function Header({
           >
             <Power className="h-4 w-4 stroke-[2.75]" />
             <span>{isRunning ? 'STOP SERVER' : 'START SERVER'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className="nb-btn flex h-9 w-9 items-center justify-center shrink-0"
+            style={{
+              backgroundColor: soundEnabled ? '#99E885' : '#FFFFFF',
+              color: '#000000',
+            }}
+            title={soundEnabled ? 'Relay click sound: ON (click to mute)' : 'Relay click sound: OFF (click to enable)'}
+            aria-label={soundEnabled ? 'Mute relay click sound' : 'Enable relay click sound'}
+            aria-pressed={soundEnabled}
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4 stroke-[2.6]" />
+            ) : (
+              <VolumeX className="h-4 w-4 stroke-[2.6]" />
+            )}
           </button>
 
           <button

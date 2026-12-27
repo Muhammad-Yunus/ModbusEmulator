@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FluentProvider } from '@fluentui/react-components';
 import { AlertTriangle, X } from 'lucide-react';
 import { neoBrutalTheme } from './theme';
@@ -11,7 +11,14 @@ import { RegisterDrawer } from './components/RegisterDrawer';
 import { NetworkModal } from './components/NetworkModal';
 import { TerminalLogDrawer } from './components/TerminalLogDrawer';
 import { InspectorPopover } from './components/InspectorPopover';
+import { playRelayClick, unlockRelayAudio } from './utils/relaySound';
 import type { RegisterItem } from '../shared/types';
+
+const RELAY_SOUND_KEY = 'modbus-emulator-relay-sound';
+
+function isOutputRelay(reg: RegisterItem): boolean {
+  return reg.modbusType === 'COIL' && /^Y\d+$/i.test(reg.tag);
+}
 
 export default function App() {
   const emulator = useModbusSocket();
@@ -20,10 +27,83 @@ export default function App() {
   const [logOpen, setLogOpen] = useState(false);
   const [inspectedRegister, setInspectedRegister] = useState<RegisterItem | null>(null);
   const [serverBusy, setServerBusy] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(RELAY_SOUND_KEY);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
 
   const activePlcId = emulator.config?.activePlcId ?? 'mitsubishi-fx5u-32mr';
   const activeProfile =
     emulator.profiles.find((p) => p.id === activePlcId) ?? emulator.profiles[0];
+
+  const prevPlcIdRef = useRef<string | null>(null);
+  const prevRelayValuesRef = useRef<Map<number, number>>(new Map());
+
+  // Unlock AudioContext on first user interaction so Modbus TCP master writes can also click
+  useEffect(() => {
+    const unlock = () => unlockRelayAudio();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Play mechanical relay "klek" whenever any Y output coil toggles state
+  useEffect(() => {
+    if (emulator.loading) return;
+
+    const currentPlcId = emulator.config?.activePlcId ?? activePlcId;
+    const isInitialOrSwitch =
+      prevPlcIdRef.current === null || prevPlcIdRef.current !== currentPlcId;
+
+    const nextMap = new Map<number, number>();
+    const transitions: boolean[] = [];
+
+    for (const reg of emulator.registers) {
+      if (!isOutputRelay(reg)) continue;
+      const val = reg.value ? 1 : 0;
+      nextMap.set(reg.id, val);
+      if (!isInitialOrSwitch) {
+        const prevVal = prevRelayValuesRef.current.get(reg.id);
+        if (prevVal !== undefined && prevVal !== val) {
+          transitions.push(val === 1);
+        }
+      }
+    }
+
+    prevPlcIdRef.current = currentPlcId;
+    prevRelayValuesRef.current = nextMap;
+
+    if (soundEnabled && transitions.length > 0) {
+      // Stagger up to 4 simultaneous relay clicks by 18ms so FC15 bursts sound authentic
+      transitions.slice(0, 4).forEach((energized, idx) => {
+        playRelayClick(energized, idx * 0.018);
+      });
+    }
+  }, [emulator.registers, emulator.loading, emulator.config?.activePlcId, activePlcId, soundEnabled]);
+
+  const handleToggleSound = () => {
+    unlockRelayAudio();
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(RELAY_SOUND_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      if (next) {
+        // Tactile confirmation click when unmuting
+        playRelayClick(true);
+      }
+      return next;
+    });
+  };
 
   const handleToggleServer = async () => {
     setServerBusy(true);
@@ -51,10 +131,12 @@ export default function App() {
           activePlcId={activePlcId}
           status={emulator.status}
           logOpen={logOpen}
+          soundEnabled={soundEnabled}
           busy={serverBusy}
           onSwitchPlc={(id) => void emulator.switchPlc(id)}
           onToggleServer={() => void handleToggleServer()}
           onToggleLog={() => setLogOpen((v) => !v)}
+          onToggleSound={handleToggleSound}
           onOpenNetwork={() => setNetworkOpen(true)}
         />
 
